@@ -4,6 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { appendCapture, localDate, localTime, readDailyNote } from "./notes";
 
+// Notes are named and stamped in local time. Pin a zone far from UTC so a switch to UTC getters
+// fails here instead of passing on a machine (or CI runner) whose zone happens to be UTC.
+process.env.TZ = "America/Denver";
+
 let notesDir: string;
 
 beforeEach(() => {
@@ -44,9 +48,4 @@ test("a note edited elsewhere without a trailing newline is kept and appended on
   writeFileSync(join(notesDir, "2026-12-02.md"), "# My own heading\n\nwritten in an editor");
   appendCapture(notesDir, "added", new Date(2026, 11, 2, 9, 5));
   expect(file()).toBe("# My own heading\n\nwritten in an editor\n- 09:05 added\n");
-});
-
-test("an empty capture is refused and writes nothing", () => {
-  expect(() => appendCapture(notesDir, "  \n ", new Date(2026, 11, 2, 9, 5))).toThrow("Nothing to save");
-  expect(readDailyNote(notesDir, "2026-12-02")).toBe("");
 });

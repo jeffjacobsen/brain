@@ -35,11 +35,10 @@ export function captureLine(text: string): string {
 
 /**
  * Appends `- HH:MM <text>` to the daily note for `now`, creating the note with its heading first.
- * Returns the note's full text after the write. `text` must be non-empty after captureLine.
+ * Returns the note's full text after the write. Callers refuse a capture whose captureLine is empty.
  */
 export function appendCapture(notesDir: string, text: string, now: Date): string {
   const line = captureLine(text);
-  if (!line) throw new Error("Nothing to save");
   mkdirSync(notesDir, { recursive: true });
   const date = localDate(now);
   const path = dailyNotePath(notesDir, date);

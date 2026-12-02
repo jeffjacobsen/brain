@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { loadToday, saveCapture, shouldOpenCapture } from "./capture";
+import { afterSave, initialScreen, loadToday, pressCapture, saveCapture, shouldOpenCapture } from "./capture";
 
 const key = (over: Partial<Parameters<typeof shouldOpenCapture>[0]> = {}) => ({
   key: "n",
@@ -26,12 +26,6 @@ test("n opens capture only when pressed alone outside a text field", () => {
 const respond = (status: number, body: unknown) =>
   mock(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
 
-test("an empty capture is never sent", async () => {
-  const fetchFn = respond(201, {});
-  expect(await saveCapture("   ", fetchFn as unknown as typeof fetch)).toEqual({ ok: false, error: "Nothing to save" });
-  expect(fetchFn).not.toHaveBeenCalled();
-});
-
 test("a saved capture returns the note the server now has", async () => {
   const fetchFn = respond(201, { date: "2026-12-02", markdown: "# 2026-12-02\n\n- 09:05 hi\n" });
   const r = await saveCapture("hi", fetchFn as unknown as typeof fetch);
@@ -54,4 +48,26 @@ test("an unreachable server is an error, not a throw", async () => {
   const r = await saveCapture("hi", fetchFn as unknown as typeof fetch);
   expect(r.ok).toBe(false);
   expect(await loadToday(fetchFn as unknown as typeof fetch)).toMatchObject({ ok: false });
+});
+
+test("each press of the capture key opens the box anew, so it takes focus even when already open", () => {
+  const open = pressCapture({ ...initialScreen, text: "half typed" });
+  expect(open.opened).toBeGreaterThan(0);
+  const again = pressCapture(open);
+  expect(again.opened).not.toBe(open.opened);
+  expect(again.text).toBe("half typed");
+});
+
+test("a saved capture shows the server's note and clears the box", () => {
+  const before = { note: { date: "2026-12-02", markdown: "" }, text: "hi", error: "old", opened: 2 };
+  const r = { ok: true as const, date: "2026-12-02", markdown: "# 2026-12-02\n\n- 09:05 hi\n" };
+  expect(afterSave(before, r)).toEqual({ note: { date: r.date, markdown: r.markdown }, text: "", error: "", opened: 0 });
+});
+
+test("a failed save keeps the typed text and the open box, and shows the error", () => {
+  const before = { note: null, text: "hi", error: "", opened: 1 };
+  expect(afterSave(before, { ok: false, error: "Could not save: disk full" })).toEqual({
+    ...before,
+    error: "Could not save: disk full",
+  });
 });

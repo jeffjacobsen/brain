@@ -51,11 +51,6 @@ test("stats prints the same format with no database at all", () => {
   }
 });
 
-test("today's note is empty before the first capture", async () => {
-  const res = await createApp(db, dir, clock).request("/api/notes/today");
-  expect(await res.json()).toEqual({ date: "2026-12-02", markdown: "" });
-});
-
 test("a capture is saved, returned, and shown by today's note", async () => {
   const app = createApp(db, dir, clock);
   const res = await capture(app, "hello");

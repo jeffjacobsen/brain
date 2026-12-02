@@ -1,39 +1,35 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { loadToday, saveCapture, shouldOpenCapture, type Note } from "./capture";
+import { afterSave, initialScreen, loadToday, pressCapture, saveCapture, shouldOpenCapture } from "./capture";
 
 // The home screen: today's daily note, and the capture box that `n` opens.
 export function App() {
-  const [note, setNote] = useState<Note | null>(null);
-  const [captureOpen, setCaptureOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
+  const [screen, setScreen] = useState(initialScreen);
   const [saving, setSaving] = useState(false);
+  const { note, text, error, opened } = screen;
 
   useEffect(() => {
-    loadToday().then((r) => (r.ok ? setNote({ date: r.date, markdown: r.markdown }) : setError(r.error)));
+    loadToday().then((r) =>
+      setScreen((s) => (r.ok ? { ...s, note: { date: r.date, markdown: r.markdown } } : { ...s, error: r.error })),
+    );
   }, []);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!shouldOpenCapture(e)) return;
       e.preventDefault();
-      setCaptureOpen(true);
+      setScreen(pressCapture);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   async function onCaptureKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Escape") return setCaptureOpen(false); // keeps the text for next time
+    if (e.key === "Escape") return setScreen((s) => ({ ...s, opened: 0 })); // keeps the text for next time
     if (e.key !== "Enter" || saving || !text.trim()) return;
     setSaving(true);
     const r = await saveCapture(text);
     setSaving(false);
-    if (!r.ok) return setError(r.error); // the text and the box stay, so nothing typed is lost
-    setNote({ date: r.date, markdown: r.markdown });
-    setText("");
-    setCaptureOpen(false);
-    setError("");
+    setScreen((s) => afterSave(s, r));
   }
 
   return (
@@ -43,14 +39,18 @@ export function App() {
           {error}
         </p>
       )}
-      {captureOpen && (
+      {opened > 0 && (
         <input
+          key={opened} // a new key on each press of `n` remounts the box, so autoFocus puts the cursor back
           type="text"
           autoFocus
           aria-label="Capture"
           placeholder="A thought, then Enter"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            setScreen((s) => ({ ...s, text: value }));
+          }}
           onKeyDown={onCaptureKey}
           style={{ width: "100%", boxSizing: "border-box", fontSize: "1rem", padding: "0.5rem" }}
         />

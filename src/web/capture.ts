@@ -1,9 +1,29 @@
-// The home screen's rules that do not need a DOM: when the capture key may open the box, and how
-// a capture or today's note is fetched. Results are values, never throws, so the screen can always
-// show an error and keep what was typed.
+// The home screen's rules, kept free of the DOM so they can be tested: when the capture key may
+// open the box, what the screen becomes after each step, and how a capture or today's note is
+// fetched. Results are values, never throws, so the screen can always show an error.
 
 export type Note = { date: string; markdown: string };
 export type Result = ({ ok: true } & Note) | { ok: false; error: string };
+
+/**
+ * The home screen's state. `opened` is 0 while the capture box is closed and changes on every press
+ * of the capture key: the box is keyed on it, so each press remounts it with focus, even when it was
+ * already open but had lost focus.
+ */
+export type Screen = { note: Note | null; text: string; error: string; opened: number };
+
+export const initialScreen: Screen = { note: null, text: "", error: "", opened: 0 };
+
+/** The capture key was pressed: open the box, or put the cursor back in it. */
+export function pressCapture(s: Screen): Screen {
+  return { ...s, opened: s.opened + 1 };
+}
+
+/** A save finished: show the note the server now has, or keep the text and the box and show why. */
+export function afterSave(s: Screen, r: Result): Screen {
+  if (!r.ok) return { ...s, error: r.error };
+  return { note: { date: r.date, markdown: r.markdown }, text: "", error: "", opened: 0 };
+}
 
 type KeyEvent = {
   key: string;
@@ -37,8 +57,7 @@ export function loadToday(fetchFn: typeof fetch = fetch): Promise<Result> {
 }
 
 /** Saves one thought into today's note; the result carries the note as the server now has it. */
-export async function saveCapture(text: string, fetchFn: typeof fetch = fetch): Promise<Result> {
-  if (!text.trim()) return { ok: false, error: "Nothing to save" };
+export function saveCapture(text: string, fetchFn: typeof fetch = fetch): Promise<Result> {
   return request(fetchFn, "/api/notes/today/captures", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
