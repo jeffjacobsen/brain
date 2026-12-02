@@ -3,8 +3,8 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 // Every event the app records, named once. The server writes them and `bun run stats` reads them,
-// so both import this list instead of typing the strings. Add your product's events here.
-export const EVENT_TYPES = ["opened"] as const;
+// so both import this list instead of typing the strings.
+export const EVENT_TYPES = ["note_captured"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 // One SQLite file holds the app's data. Tables are created here, and schema changes
